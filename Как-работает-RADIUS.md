@@ -20,4 +20,7 @@
 
 [Использование стандарта IEEE 802.1x в сети передачи данных](https://habrahabr.ru/post/138889/)
 
+[Configuring IEEE 802.1X Port-Based
+Authentication](http://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst6500/ios/12-2SX/configuration/guide/book/dot1x.pdf)
 [Аутентификация беспроводных клиентов по учетным записям Active Directory](https://habrahabr.ru/post/142070/)
+
