@@ -47,6 +47,7 @@ Dust.js comes from LinkedIn — a fully asynchronous Javascript templating syste
 # Template Engine for our project
 
 I thought about Mustache and Handlebars. Let's think about difference between them.
+
 **Mustache pros:**
 * Very popular choice with a large, active community.
 * Server side support in many languages, including Java.
