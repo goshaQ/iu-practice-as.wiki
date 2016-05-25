@@ -44,3 +44,28 @@ doT.js is small, efficient, fast and lightweight templating engine that supports
 ## Dust
 Dust.js comes from LinkedIn — a fully asynchronous Javascript templating system/engine for the browser and server. Dust, while not completely logic-less, does involve a lot less logic than your average templating system. With Dust you’re moving all your logical parts of the code towards a simple data model, at which point you’re able to execute functions within that model and call it forth by using the template system itself, which then grants you full control over how your templates react in different situations.
 
+# Template Engine for our project
+
+I thought about Mustache and Handlebars. Let's think about difference between them.
+**Mustache pros:**
+* Very popular choice with a large, active community.
+* Server side support in many languages, including Java.
+* Logic-less templates do a great job of forcing you to separate presentation from logic.
+* Clean syntax leads to templates that are easy to build, read, and maintain.
+
+**Mustache cons:**
+* A little too logic-less: basic tasks (e.g. label alternate rows with different CSS classes) are difficult.
+* View logic is often pushed back to the server or implemented as a "lambda" (callable function).
+* For lambdas to work on client and server, you must write them in JavaScript.
+
+**Handlebar pros:**
+* Logic-less templates do a great job of forcing you to separate presentation from logic.
+* Clean syntax leads to templates that are easy to build, read, and maintain.
+* Compiled rather than interpreted templates.
+* Better support for paths than mustache (ie, reaching deep into a context object).
+* Better support for global helpers than mustache.
+
+**Handlebar cons:**
+* Requires server-side JavaScript to render on the server.*
+
+So, I chose Handlebar for our project.
