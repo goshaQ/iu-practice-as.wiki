@@ -12,3 +12,60 @@
 * `/ip hotspot walled-garder`: список web-ресурсов, доступ к которым разрешен не зависимо от того, авторизован пользователь в системе или нет. Web-ресурсы можно добавлять/удалять. Список и описание всех параметров для редактирования [здесь.]
 (http://wiki.mikrotik.com/wiki/Manual:IP/Hotspot/Walled_Garden#Properties)
 
+***
+В дальнейшем подразумевается, что работа происходит в директории `/ip hotspot>`
+***
+Самый простой способ создать HotSpot выполнить `setup` и запустить мастер конфигурации. <br /> 
+```
+[admin@MikroTik] /ip hotspot> setup 
+//Выберите интерфейс, на котором будет запущен HotSpot (В качестве интерфейса может выступать
+//switch, bridge, wlan (AP либо Virtual AP), а также отдельно взятый порт)
+
+hotspot interface: __YOURINTERFACE__
+//Укажите сеть, в которой будет работать HotSpot.
+
+local address of network: __ADDRESS__
+masquerade network: __YES/NO__
+//Назначьте пул адресов, который будет выдаваться для устройств, подключенных к HotSpot.
+
+address pool of network: __ADDRESSPOOL__
+//Укажите путь к SSL-сертификату (необходимо для перехвата https-трафика
+//неавторизованных пользователей для дальнейшего перенаправления на страницу авторизации)
+
+select certificate: __CERNAME__
+//Выберете SMTP-сервер (если не нужен, оставляем значение по умолчанию)
+
+ip address of smtp server: __SMTPIP__
+//Настройте DNS
+
+dns servers: __DNSSERV__
+//Введите имя DNS (необязательно)
+
+dns name: __DNSNAME__
+//Создайте локального пользователя HotSpot (после того, как будет настроен AAA-сервер
+//необходимо будет удалить этого пользователя) 
+
+name of local hotspot user: __USRNAME__
+password for the user: __USRPASS__
+[admin@MikroTik] /ip hotspot>
+```
+
+После того, как HotSpot создан, необходимо настроить автоматически созданный для него profile 
+
+```
+//перейдите в подпункт меню profile
+
+[admin@MikroTik] /ip hotspot> profile 
+//узнайте имя только что созданного profile, учитывая, что параметр hotspot-address должен
+//равняться назначенному ip-адресу HotSpot. 
+
+[admin@MikroTik] /ip hotspot profile> print
+//параметр login-by отвечает за метод аутентификации. 
+//http-chap -- CHAP challenge-response метод с использованием hash-алгоритма MD5 
+//mac-cookie -- сохраняет данные для авторизации опираясь на mac-адрес пользователя
+//https -- организует обмен данных между клиентом и серверов по зашифрованному SSL-туннелю
+
+[admin@MikroTik] /ip hotspot profile> set __PROFNAME__ login-by=http-chap,mac-cookie,https
+[admin@MikroTik] /ip hotspot profile>
+```
+Если в дальнейшем планируется использоваться авторизация через Active Directory, **обязательно заменить** `...http-chap...` на `...http-pap...`!
