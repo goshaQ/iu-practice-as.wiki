@@ -33,161 +33,85 @@ psql -U __PGUSRNAME__ __DBNAME__ < schema.sql
 Настроим конфигурационный файл sql модуля:
 ```
 sql {
-	# The sub-module to use to execute queries. This should match
-	# the database you're attempting to connect to.
-	#
-	#    * rlm_sql_mysql
-	#    * rlm_sql_mssql
-	#    * rlm_sql_oracle
-	#    * rlm_sql_postgresql
-	#    * rlm_sql_sqlite
-	#    * rlm_sql_null (log queries to disk)
-	#
+	# подмодуль для выполнения sql запросов
 	driver = "rlm_sql_postgresql"
 
-	# The dialect of SQL you want to use, this should usually match
-	# the driver you selected above.
-	#
-	# If you're using rlm_sql_null, then it should be the type of
-	# database the logged queries are going to be executed against.
+	# диалект SQL, который планируется использовать
 	dialect = "postgresql"
 
-	# Connection info:
-	#
+	# информация для подключения к PostgreSQL
 	server = "localhost"
 	port = 5432
-	login = "radius"
-	password = "radiuspostgresql"
+	login = "__PGUSRNAME__"
+	password = "__PGUSRPASS__"
 
-	# Database table configuration for everything except Oracle
-	radius_db = "radius"
+	# база данных предназначенная для FreeRADIUS
+	radius_db = "__DBNAME__"
 
-	# If you want both stop and start records logged to the
-	# same SQL table, leave this as is.  If you want them in
-	# different tables, put the start table in acct_table1
-	# and stop table in acct_table2
+	# таблицы, содержащие журнальные записи, сгенерированные после того,
+	# как пользователь вошел и вышел на HotSpot
 	acct_table1 = "radacct"
 	acct_table2 = "radacct"
 
-	# Allow for storing data after authentication
+	# таблица, содержащая данные, полученные после аутентификации
 	postauth_table = "radpostauth"
 
-	# Tables containing 'check' items
+	# таблицы, содержащие данные для проверки AV-пар при аутентификациии
 	authcheck_table = "radcheck"
 	groupcheck_table = "radgroupcheck"
 
-	# Tables containing 'reply' items
+	# таблицы, содержащие данные для ответа после прохождения пользователем
+ 	# аутентификации
 	authreply_table = "radreply"
 	groupreply_table = "radgroupreply"
 
-	# Table to keep group info
+	# таблица, содержащая информацию о принадлежности пользователя к группе
 	usergroup_table = "radusergroup"
 
-	# If set to 'yes' (default) we read the group tables unless Fall-Through = no in the reply table.
-	# If set to 'no' we do not read the group tables unless Fall-Through = yes in the reply table.
-#	read_groups = yes
-
-	# If set to 'yes' (default) we read profiles unless Fall-Through = no in the groupreply table.
-	# If set to 'no' we do not read profiles unless Fall-Through = yes in the groupreply table.
-#	read_profiles = yes
-
-	# Remove stale session if checkrad does not see a double login
+	# стоит ли удалять просроченные сессии, если checkrad заметил
+	# повторную авторизацию
 	delete_stale_sessions = yes
 
-	# Write SQL queries to a logfile. This is potentially useful for tracing
-	# issues with authorization queries.
-#	logfile = ${logdir}/sqllog.sql
 
-	#  As of version 3.0, the "pool" section has replaced the
-	#  following configuration items:
-	#
-	#  num_sql_socks
-	#  connect_failure_retry_delay
-	#  lifetime
-	#  max_queries
-
-	#
-	#  The connection pool is new for 3.0, and will be used in many
-	#  modules, for all kinds of connection-related activity.
-	#
-	# When the server is not threaded, the connection pool
-	# limits are ignored, and only one connection is used.
-	#
-	# If you want to have multiple SQL modules re-use the same
-	# connection pool, use "pool = name" instead of a "pool"
-	# section.  e.g.
-	#
-	#	sql1 {
-	#	    ...
-	#	    pool {
-	#	    	 ...
-	#	    }
-	#	}
-	#
-	#	# sql2 will use the connection pool from sql1
-	#	sql2 {
-	#	     ...
-	#	     pool = sql1
-	#	}
-	#
+	#  настройка пула соединений
 	pool {
-		# Number of connections to start
+		# количество соединение при старте
 		start = 5
 
-		# Minimum number of connections to keep open
+		# минимальное количество соединений, которое следует держать открытыми
 		min = 4
 
-		# Maximum number of connections
-		#
-		# If these connections are all in use and a new one
-		# is requested, the request will NOT get a connection.
-		#
-		# Setting 'max' to LESS than the number of threads means
-		# that some threads may starve, and you will see errors
-		# like "No connections available and at max connection limit"
-		#
-		# Setting 'max' to MORE than the number of threads means
-		# that there are more connections than necessary.
-		#
+		# максимальное количество соединений
 		max = ${thread[pool].max_servers}
 
-		# Spare connections to be left idle
-		#
-		# NOTE: Idle connections WILL be closed if "idle_timeout"
-		# is set.
+		# количество запасных соединений, которые могут случайно закрыться
 		spare = 3
 
-		# Number of uses before the connection is closed
-		#
-		# 0 means "infinite"
+		# количество использований соединения, перед тем, как оно закроется
+		#(0 - бесконечность)
 		uses = 0
 
-		# The lifetime (in seconds) of the connection
+		# время существования соединения в секундах (0 - бесконечность)
 		lifetime = 0
 
-		# idle timeout (in seconds).  A connection which is
-		# unused for this length of time will be closed.
+		# время в секундах простаивания соединения свободным, после 
+		# которого оно закроется
 		idle_timeout = 60
-
-		# NOTE: All configuration settings are enforced.  If a
-		# connection is closed because of "idle_timeout",
-		# "uses", or "lifetime", then the total number of
-		# connections MAY fall below "min".  When that
-		# happens, it will open a new connection.  It will
-		# also log a WARNING message.
-		#
-		# The solution is to either lower the "min" connections,
-		# or increase lifetime/idle_timeout.
 	}
 
-	# Set to 'yes' to read radius clients from the database ('nas' table)
-	# Clients will ONLY be read on server startup.
-#	read_clients = yes
+	# стоит ли хранить данные о клиентах FreeRADIUS в базе данных.
+	# Рекомендуется использовать только если таких клиентов большое количество.
+ 	# После того, как атрибуту read_clients присвоено значение yes, следует
+ 	# удалить всех клиентов из файла clients.conf и добавить их по одному в базу данных
+ 	# следующим sql запросом и перезапустить FreeRADIUS сервер:
+ 	# INSERT INTO  nas VALUES (NULL ,  '__CLIENTIP__',  '__SHORTNAME__',  '__NASTYPE__', NULL,
+	# '__RADSCRT__', NULL , NULL ,  '__DESCRIPTION__');
+	read_clients = __YES/NO__
 
-	# Table to keep radius client info
+	# таблица, содержащая информацию о клиентах FreeRADIUS
 	client_table = "nas"
 
-	# Read database-specific queries
+	# чтение специфичных sql запросов для указанного диалекта
 	$INCLUDE ${modconfdir}/${.:name}/main/${dialect}/queries.conf
 }
 ```
