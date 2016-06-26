@@ -15,22 +15,23 @@ FreeRADIUS может подключаться к SQL базе данных дл
 
 su - postgres
 # создайте пользователя __PGUSRNAME__ без прав суперпользователя
+
 createuser radius --no-superuser --no-createdb --no-createrole -P
 # создайте базу данных __DBNAME__, в ней будут хранится данные пользователей HotSpot, данные учета и т.д.
 
 createdb __DBNAME__ --owner=__PGUSRNAME__
 exit
 ```
-Теперь необходимо установить sql модуль, отвечающий за подключение к PostgreSQL:
+Теперь необходимо установить sql модуль, отвечающий за подключение к PostgreSQL:<br />
 `yum install freeradius-postgresql`
 
-Экспортируем в базу данных `__DBNAME__` схему, содержащуюся в установленном sql модуле:
+Экспортируйте в базу данных `__DBNAME__` схему, содержащуюся в установленном sql модуле:
 ```
 cd /etc/raddb/mods-config/sql/main/postgresql
 psql -U __PGUSRNAME__ __DBNAME__ < schema.sql
 ```
 
-Настроим конфигурационный файл sql модуля:
+Настроим конфигурационный файл sql модуля, находящийся в директории /etc/raddb/mods-available:
 ```
 sql {
 	# подмодуль для выполнения sql запросов
@@ -56,7 +57,7 @@ sql {
 	# таблица, содержащая данные, полученные после аутентификации
 	postauth_table = "radpostauth"
 
-	# таблицы, содержащие данные для проверки AV-пар при аутентификациии
+	# таблицы, содержащие данные для проверки AV-пар при аутентификации
 	authcheck_table = "radcheck"
 	groupcheck_table = "radgroupcheck"
 
@@ -102,8 +103,8 @@ sql {
 	# стоит ли хранить данные о клиентах FreeRADIUS в базе данных.
 	# Рекомендуется использовать только если таких клиентов большое количество.
  	# После того, как атрибуту read_clients присвоено значение yes, следует
- 	# удалить всех клиентов из файла clients.conf и добавить их по одному в базу данных
- 	# следующим sql запросом и перезапустить FreeRADIUS сервер:
+ 	# удалить всех клиентов из файла clients.conf и добавить их по одному в базу
+ 	# данных следующим sql запросом:
  	# INSERT INTO  nas VALUES (NULL ,  '__CLIENTIP__',  '__SHORTNAME__',  '__NASTYPE__', NULL,
 	# '__RADSCRT__', NULL , NULL ,  '__DESCRIPTION__');
 	read_clients = __YES/NO__
@@ -115,3 +116,29 @@ sql {
 	$INCLUDE ${modconfdir}/${.:name}/main/${dialect}/queries.conf
 }
 ```
+Убедитесь, что sql модуль подключен:
+```
+# выведите список всех подключенных модулей
+ls /etc/raddb/mods-enabled
+
+# если в выведенном списке не встречается упоминание sql модуля, добавьте
+# его вручную, создав символьную ссылку в директории /etc/raddb/mods-enabled
+ln -s /etc/raddb/mods-available/sql /etc/raddb/mods-enabled
+```
+
+Для завершения настройки и приведения изменений в силу необходимо перезапустить FreeRADIUS сервер<br />
+`service radiusd restart`
+
+Модуль sql подключен, теперь следует провести попытку авторизации на HotSpot с использованием данных пользователя, хранимых в базе данных PostgreSQL, с целью убедиться, что все настроено правильно.
+
+Добавьте пользователя HotSpot в базу данных PostgreSQL
+```
+# запустите терминальную программу psql, исполняющую sql запросы
+
+psql -U __PGUSRNAME__
+# добавьте запись о пользователе
+
+=>INSERT INTO radcheck VALUES (NULL, 'dbtest', 'Cleartext-Password', ':=', 'dbtest');
+=>\q
+```
+Авторизуйтесь на HotSpot с использованием данных пользователя, хранимых в базе данных PostgreSQL.
