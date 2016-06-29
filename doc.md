@@ -1,123 +1,41 @@
-##Использование Actieve Directory как хранилище пользователей HotSpot
-Конфигурирование FreeRADIUS сервера для использования Active Directory как хранилище пользователей HotSpot состоит из двух шагов:
-* конфигурирование Samba сервера и подключение к домену Active Directory
-* конфигурирование FreeRADIUS сервера для использования модуля `ntlm_auth` для аутентификации пользователей
+##Создание и настройка групп пользователей HotSpot
+Разграничение групп пользователей по уровням доступа в интернет реализуется за счет поддержки HotSpot функции user profile. Принцип работы заключается в том, что после аутентификации FreeRADIUS сервер сообщает HotSpot, к какой группе принадлежит пользователь, и HotSpot применяет необходимые ограничения, описанные для соответствующей группы в user profile, на пользователя. Таким образом, сначала необходимо создать и настроить группы пользователей на оборудовании MikroTik, затем настроить FreeRADIUS так, чтобы после аутентификации он сообщал о принадлежности к группе.
 
-**Конфигурирование Samba:**
-
-Первым делом необходимо установить пакеты Samba и Winbind:<br />
-`yum install samba samba-winbind samba-winbind-modules`
-
-Конфигурация Samba и Winbind производится в файле smb.conf, который расположен в директории /etc/samba:
+Создайте в firewall оборудования MikroTik цепи, отвечающие за фильтрацию входящего/исходящего трафика, для каждой группы пользователей:
 ```
-smb.conf
-	[global]
-		# поддомен, выделенный для AD
+[admin@MikroTik] /ip firewall filter 
+# укажите переход с цепи forward на цепь hotspot, которая будет содержать правила для
+# фильтрации трафика для каждого пользователя в соответствии с его группой пользователя
 
-		workgroup = __DUBDOM__
-		# данные для журналирования
+[admin@MikroTik] /ip firewall filter> add chain=forward action=jump jump-target=hotspot
+# ниже перечислены правила, необходимые для инициализации цепей, после настройки которых
+# необходимо удалить эти правила 
 
-		log file = /var/log/samba/log.%m
-		max log size = 50
-		# параметр, указывающий на метод аутентификации  
+[admin@MikroTik] /ip firewall filter> add chain=guest-input
+[admin@MikroTik] /ip firewall filter> add chain=guest-output
 
-		security = ADS
-		# механизм для хранения информации о пользователях
+[admin@MikroTik] /ip firewall filter> add chain=student-input
+[admin@MikroTik] /ip firewall filter> add chain=student-output
 
-		passdb backend = smbpasswd
-		# url по которому доступен AD
-
-		realm = __ADURL__
-		# использовать ли шифрование при передачи паролей между сервером и клиентом
-
-		encrypt passwords = yes
-		# запретите samba становится контроллером AD
-
-		domain master = no
-	   	local master = no
-	   	preferred master = no
-	   	domain logons = no
-		# отключите поддержку принтеров
-
-		load printers = no
-		show add printer wizard = no
-	   	printcap name = /dev/null 
-		# разрешите winbind использовать enum для пользователей и групп
-
-		winbind enum users = yes
-		winbind enum groups = yes
-		# можно ли winbind управлять пользователями без доменной части в имени пользователя 
-
-		winbind use default domain = yes
-		# диапазон выдачи внутренних id
-	 
-		idmap uid = 600 - 20000
-		idmap gid = 600 - 20000
+[admin@MikroTik] /ip firewall filter> add chain=staff-input
+[admin@MikroTik] /ip firewall filter> add chain=staff-output
+[admin@MikroTik] /ip firewall filter>
 ```
-Запустите службу winbind:<br />
-`winbindd start`
-
-Добавьте службу winbind в автозапуск, добавив строку выше в конец файла /etc/rc.local .
-
-Отредактируйте /etc/resolv.conf, определив Active Directory как DNS сервер:
+Создайте в user profile группы пользователей HotSpot:
 ```
-resolv.conf
-	...
-	search edu.innopolis.ru
-	domain edu.innopolis.ru
-	nameserver __ADIPADDR__
+[admin@MikroTik] /ip hotspot user profile
+# idle-timeout - интервал, в течении которого пользователь может оставаться неактивным.
+# По истечении пользователя выбрасывает из системы
+# keepalive-timeout - частота опроса пользователя для проверки, активен он или нет.
+# mac-cookie-timeout - интервал, в течении которго mac-cookie действительны
+# shared-users - количество одновременных устройств, авторизированных в системе под одним пользователем
+# incoming-filter - фильтр на входящий трафик
+# outgoing-filter - фильтр на исходящий трафик
+# rate-limit - ограничение скорости на upload/download
+
+[admin@MikroTik] /ip hotspot user profile> add name=guest idle-timeout=__INTERVAL__ shared-users=1 keepalive-timeout=__INTERVAL__ mac-cookie-timeout=__INTERVAL__ incoming-filter=guest-input outgoing-filter=guest-output rate-limit=10M/10M
+
+[admin@MikroTik] /ip hotspot user profile> add name=student idle-timeout=__INTERVAL__ shared-users=3 keepalive-timeout=__INTERVAL__ mac-cookie-timeout=__INTERVAL__ incoming-filter=student-input outgoing-filter=student-output
+
+[admin@MikroTik] /ip hotspot user profile> add name=staff idle-timeout=__INTERVAL__ shared-users=3 keepalive-timeout=__INTERVAL__ mac-cookie-timeout=__INTERVAL__ incoming-filter=staff-input outgoing-filter=staff-output
 ```
-
-Подключите Samba сервер к домену Active Directory:<br />
-`net ads join -U Administrator`
-
-Настройте доступ пользователю, который запускает FreeRADIUS сервер:<br />
-`chgrp radiusd /var/cache/samba/winbindd_privileged`
-
-**Конфигурирование FreeRADIUS:**
-
-FreeRADIUS включает в себя файл, называемый ntlm_auth в директории /etc/raddb/mods-available. Это файл содержит в себе exec секцию, называемую ntlm_auth. Отредактируйте ее, указав путь к утилите ntlm_auth, входящей в состав Samba сервера:
-```
-ntlm_auth 
-	exec ntlm_auth {
-	wait = yes
-	program = "/usr/bin/ntlm_auth --request-nt-key --domain=__ADURL__ --username=%{mschap:User-Name} --password=%{User-Password}"
-	}
-```
-Отредактируйте файл default, расположенный в каталоге /etc/raddb/sites-available, чтобы добавить новый способ аутентификации через AD:
-```
-default
-	...
-	# секция, отвечающая за выбор метода аутентификации
-	authorize {
-		...
-		#
-		pap
-
-		# если метод аутентификации не определен, назначьте аутентификацию используя AD
-		if(!control:Auth-Type) {
-			update control {
-				Auth-Type = "ntlm_auth"
-			}
-		}
-	}
-
-
-	# секция, отвечающая за аутентификацию
-	authenticate {
-		...
-		Auth-Type MS-CHAP {
-			mschap
-		}
-
-		# вызовите модуль ntlm_auth, если был назначен тип аутентификации ntlm_auth
-		Auth-Type NTLM_AUTH {
-	 		ntlm_auth
-		}
-		...
-	}
-	...
-```
-Для завершения настройки и приведения изменений в силу необходимо перезапустить FreeRADIUS сервер.
-
-Модуль, отвечающий за аутентификацию используя Active Directory, подключен, теперь следует провести попытку авторизации на HotSpot с использованием данных пользователя, хранимых в Active Directory, с целью убедиться, что все настроено правильно.
